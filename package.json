@@ -1,6 +1,6 @@
 {
   "name": "english-vocabulary-ui-tests",
   "private": true,
-  "scripts": {"test:ui": "node tools/check-ui.cjs", "test:learning": "node tools/check-learning-ui.cjs"},
+  "scripts": {"test:ui": "node tools/check-ui.cjs", "test:learning": "node tools/check-learning-ui.cjs", "test:recitation": "node tools/check-recitation-ui.cjs"},
   "devDependencies": {"playwright": "1.62.1"}
 }

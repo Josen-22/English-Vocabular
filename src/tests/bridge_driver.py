@@ -34,7 +34,10 @@ def main():
                     store.conn.execute('''INSERT INTO reviews(word_id,word,reviewed,direction,result)
                         VALUES(?,?,?,?,?)''',(ident,word,str(date.today()-timedelta(days=3)),'英译中','认识' if n%2 else '不认识'))
     store.close()
-    bridge_module.fetch_youdao=lambda word:LookupResult(word,word,(Sense('adj.','有韧性的；能迅速恢复的'),),'https://dict.youdao.com/w/eng/'+word+'/','[rɪˈzɪliənt]','[rɪˈzɪliənt]')
+    def lookup_sample(word):
+        senses=(Sense('','就……而言；在……方面'),) if word=='in terms of' else (Sense('adj.','有韧性的；能迅速恢复的'),)
+        return LookupResult(word,word,senses,'https://dict.youdao.com/w/eng/'+word+'/','[rɪˈzɪliənt]','[rɪˈzɪliənt]')
+    bridge_module.fetch_youdao=lookup_sample
     class AudioSample(BytesIO):
         url='https://dict.youdao.com/dictvoice'
     pronunciation.urlopen=lambda request,timeout:AudioSample(b'ID3'+b'\x00'*100)

@@ -1,4 +1,4 @@
-#define AppVersion "2.1.0"
+#define AppVersion "2.2.0"
 #ifndef SourceExe
   #define SourceExe "..\程序\本地单词本_进阶版.exe"
 #endif

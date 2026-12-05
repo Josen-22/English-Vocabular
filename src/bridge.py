@@ -8,7 +8,7 @@ import webbrowser
 
 from excel_io import import_workbook,export_workbook
 from library import select_words,distribution
-from lookup import fetch_youdao,dictionary_url
+from lookup import fetch_youdao,dictionary_url,normalize_query
 from preferences import Preferences
 from store import Store,spelling_matches
 from learning import LearningStore,sense_options
@@ -74,7 +74,7 @@ class Bridge:
             return select_words(s.words(),s.today().isoformat(),p.get('search',''),p.get('filter','all'),p.get('sort','added_desc'))
 
     def _lookup(self,p):
-        word=str(p.get('word','')).strip()
+        word=normalize_query(str(p.get('word','')))
         if not p.get('refresh'):
             with self._lock,self._store() as s:
                 existing=s.find_word(word)

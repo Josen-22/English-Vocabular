@@ -3,7 +3,8 @@
   const $=id=>document.getElementById(id);
   const state={page:'study',prefs:{theme:'clean',view:'cards',sort:'added_desc',filter:'all'},
     boot:null,words:[],draft:null,draftVersion:0,lookupToken:0,listToken:0,detailId:null,
-    preview:null,quizId:null,quizAnswer:'',revealed:false,answering:false,ready:false,context:'daily',practice:null};
+    preview:null,quizId:null,quizAnswer:'',revealed:false,answering:false,ready:false,context:'daily',practice:null,
+    reciting:false,flipped:new Set()};
   let extras;
   let toastTimer,searchTimer,confirmResolve;
   function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -51,7 +52,17 @@
   async function savePreferences(changes){applyPreferences(changes);await rpc('preferences',changes);}
   $('theme-select').addEventListener('change',safe(async()=>{await savePreferences({theme:$('theme-select').value});}));
   $('sort-select').addEventListener('change',safe(async()=>{await savePreferences({sort:$('sort-select').value});await refreshLibrary();}));
-  for(const view of ['cards','table'])$(view+'-view').addEventListener('click',safe(async()=>{await savePreferences({view});renderLibrary();}));
+  for(const view of ['cards','table'])$(view+'-view').addEventListener('click',safe(async()=>{
+    if(view==='table'){state.reciting=false;state.flipped.clear();}
+    await savePreferences({view});renderLibrary();
+  }));
+  $('recite-toggle').addEventListener('click',safe(()=>busy($('recite-toggle'),async()=>{
+    if(state.reciting){state.reciting=false;state.flipped.clear();renderLibrary();return;}
+    await savePreferences({view:'cards'});
+    if(state.prefs.view!=='cards')return;
+    state.reciting=true;state.flipped.clear();renderLibrary();
+  })));
+  $('recite-reset').addEventListener('click',()=>{state.flipped.clear();renderLibrary();});
   document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',safe(async()=>{await savePreferences({filter:b.dataset.filter});await refreshLibrary();})));
   $('library-search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>refreshLibrary().catch(e=>toast(e.message,true)),140);});
   $('reset-library').addEventListener('click',safe(async()=>{$('library-search').value='';await savePreferences({filter:'all'});await refreshLibrary();}));
@@ -82,21 +93,49 @@
   }
   async function refreshLibrary(){
     if(!state.ready)return;
+    state.flipped.clear();if(state.reciting)renderLibrary();
     const token=++state.listToken;
     const rows=await rpc('words',{search:$('library-search').value,filter:state.prefs.filter,sort:state.prefs.sort});
-    if(token!==state.listToken)return;state.words=rows;renderLibrary();
+    if(token!==state.listToken)return;state.flipped.clear();state.words=rows;renderLibrary();
   }
   function rate(w){return w.attempts?Math.round(w.correct/w.attempts*100)+'%':'未测试';}
   function mastery(w){const wrapper=node('span','mastery-segments');wrapper.setAttribute('aria-label','掌握度 '+w.mastery+' / 5');for(let i=0;i<5;i++)wrapper.append(node('span',i<w.mastery?'filled':''));return wrapper;}
+  function recitationSummary(){
+    const revealed=state.words.filter(w=>state.flipped.has(w.id)).length;
+    $('recite-count').textContent='已翻开 '+revealed+' / '+state.words.length+' 张';
+    $('recite-reset').disabled=!revealed;
+  }
+  function recitationCard(w){
+    const card=node('article','word-card recitation-card'),flip=node('button','recitation-flip');
+    flip.type='button';flip.dataset.wordId=String(w.id);
+    const header=node('span','word-card-header');header.append(node('span','word-card-title',w.word),node('span','word-card-pos',w.pos));
+    const front=node('span','recitation-front','先回忆中文，再点击翻面');
+    const answer=node('span','word-card-meaning recitation-answer');answer.setAttribute('aria-live','polite');
+    flip.append(header,front,answer);
+    function update(){
+      const revealed=state.flipped.has(w.id);
+      flip.setAttribute('aria-pressed',String(revealed));flip.setAttribute('aria-label',w.word+'，点击'+(revealed?'隐藏':'显示')+'中文释义');
+      flip.classList.toggle('is-revealed',revealed);front.hidden=revealed;answer.hidden=!revealed;
+      answer.textContent=revealed?(w.study_meaning?'抽测：'+w.study_meaning:w.meaning):'';
+    }
+    flip.addEventListener('click',()=>{if(state.flipped.has(w.id))state.flipped.delete(w.id);else state.flipped.add(w.id);update();recitationSummary();});
+    const footer=node('div','recitation-footer'),label=node('span','muted small',w.is_new?'未测新词':'掌握度 '+w.mastery+' / 5');
+    const detail=node('button','recitation-detail','详情');detail.type='button';detail.setAttribute('aria-label','查看 '+w.word+' 的详情');
+    detail.addEventListener('click',safe(()=>showDetail(w.id)));footer.append(label,detail);card.append(flip,footer);update();
+    return card;
+  }
   function renderLibrary(){
     const rows=state.words,cards=$('word-cards'),tbody=$('word-table').querySelector('tbody');cards.replaceChildren();tbody.replaceChildren();
     $('word-cards').hidden=state.prefs.view!=='cards'||!rows.length;
     $('word-table-wrap').hidden=state.prefs.view!=='table'||!rows.length;
     $('library-empty').hidden=!!rows.length;
+    $('recitation-panel').hidden=!state.reciting;$('recite-toggle').textContent=state.reciting?'退出背诵':'一键背诵';
+    $('recite-toggle').setAttribute('aria-pressed',String(state.reciting));recitationSummary();
     $('result-count').textContent='显示 '+rows.length+' / '+(state.boot?.stats.total||0)+' 个词条';
     $('sort-hint').textContent=state.prefs.sort==='accuracy'?'未测试词条排在末尾；薄弱词指已测且掌握度 ≤ 1。':'';
     for(const w of rows){
       if(state.prefs.view==='cards'){
+        if(state.reciting){cards.append(recitationCard(w));continue;}
         const card=node('button','word-card');card.setAttribute('aria-label','查看 '+w.word+' 的详情');
         const header=node('span','word-card-header');header.append(node('span','word-card-title',w.word),node('span','word-card-pos',w.pos));
         const footer=node('span','word-card-footer'),m=node('span','mastery-row');m.append(node('span','',w.is_new?'未测新词':'掌握度 '+w.mastery+' / 5'),mastery(w));

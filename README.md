@@ -7,6 +7,10 @@
 - `main`：第一版稳定基线，Python + Tkinter + SQLite，含有道自动查词。
 - `v2-themes`：第二版，三种可切换主题、卡片与表格词库、排序筛选。
 
+## 本机新增：进阶版 2.2
+
+卡片列表新增“一键背诵”、逐张翻面、重新遮住和独立详情入口。搜索、排序、筛选后重新遮住，切换主题保留翻开状态；翻卡不改写掌握度或抽测记录。明确完整词组的查询、收录和搜索入口，查询时统一多余空格。
+
 ## 进阶版 2.1：五项学习功能
 
 - 学习义项：保留完整释义，单独选择抽测用的中文提示。
@@ -67,7 +71,7 @@ cd src
 python -m unittest discover -s tests -v
 ```
 
-62 项测试覆盖查询解析、后台状态、词条管理、每日选词、义项快照、专项复测、设置边界、音频缓存、七天统计、Excel 交换与备份恢复，以及词库筛选排序、主题设置、桌面调用线程安全、数据目录选择和多尺寸图标。实际 WebView2 联网验收使用隔离数据：
+63 项测试覆盖查询解析、后台状态、词条管理、每日选词、义项快照、专项复测、设置边界、音频缓存、七天统计、Excel 交换与备份恢复，以及词库筛选排序、主题设置、桌面调用线程安全、数据目录选择和多尺寸图标。实际 WebView2 联网验收使用隔离数据：
 
 ```powershell
 python src/desktop.py --check-installation --home 'D:\Vocabulary-Check'
@@ -79,6 +83,7 @@ python src/desktop.py --check-installation --home 'D:\Vocabulary-Check'
 npm install
 npm run test:ui
 npm run test:learning
+npm run test:recitation
 ```
 
 覆盖三主题、草稿与义项保留、发音点击及缓存、学习设置、独立专项、七天周报、查词收录、卡片/表格与 760/1024/1440 宽度检查。测试数据和报告仅写入忽略的 `验证/` 目录。原稳定版程序可继续保留，新增数据使用附加表。

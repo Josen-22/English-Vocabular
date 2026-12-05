@@ -115,5 +115,26 @@ class V2Tests(unittest.TestCase):
             self.assertFalse(self.bridge.call('answer',{'id':q['id'],'result':'invalid'})['ok'])
             self.assertFalse(self.bridge.call('preferences',{'theme':'invalid'})['ok'])
 
+    def test_phrase_lookup_normalizes_and_survives_reopen_without_duplicate(self):
+        result=LookupResult('in terms of','in terms of',(Sense('','就……而言'),),'https://dict.youdao.com/w/eng/in%20terms%20of/')
+        with patch('bridge.fetch_youdao',return_value=result) as fetch:
+            response=self.bridge.call('lookup',{'word':'  in　terms   of  '})
+            self.assertTrue(response['ok'])
+            fetch.assert_called_once_with('in terms of')
+        draft=response['data']['word']
+        self.assertEqual(draft['word'],'in terms of')
+        saved=self.bridge.call('save',draft)
+        self.assertTrue(saved['ok'])
+        reopened=Bridge(self.home)
+        rows=reopened.call('words',{'search':'IN   TERMS OF'})['data']
+        self.assertEqual([w['word'] for w in rows],['in terms of'])
+        with patch('bridge.fetch_youdao') as fetch:
+            existing=reopened.call('lookup',{'word':' IN   TERMS OF '})
+            self.assertTrue(existing['data']['existing']);fetch.assert_not_called()
+        self.assertEqual(existing['data']['word']['id'],saved['data']['id'])
+        with patch('bridge.logging.exception'):
+            self.assertFalse(reopened.call('save',{'word':'IN TERMS OF','meaning':'重复词组'})['ok'])
+        self.assertEqual(len(reopened.call('words',{'search':'in terms of'})['data']),1)
+
 
 if __name__=='__main__':unittest.main(verbosity=2)

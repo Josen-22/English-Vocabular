@@ -110,6 +110,26 @@ def run(home):
             weekly=bridge.call('weekly')['data']
             assert weekly['attempts']==3 and weekly['practice_attempts']==1
             report['weekly_report_verified']=True
+            before_recitation=bridge.call('bootstrap')['data']
+            window.evaluate_js("document.querySelector('[data-nav=library]').click();document.getElementById('cards-view').click()")
+            wait_js("document.querySelectorAll('.word-card').length===4")
+            window.evaluate_js("document.getElementById('recite-toggle').click()")
+            wait_js("document.querySelectorAll('.recitation-flip').length===4")
+            assert window.evaluate_js("Array.from(document.querySelectorAll('.recitation-answer')).every(e=>e.hidden && !e.textContent)")
+            window.evaluate_js("document.querySelector('.recitation-flip').click()")
+            assert window.evaluate_js("document.querySelectorAll('.recitation-flip[aria-pressed=true]').length===1")
+            window.evaluate_js("document.getElementById('recite-reset').click()")
+            assert window.evaluate_js("document.querySelectorAll('.recitation-flip[aria-pressed=true]').length===0")
+            after_recitation=bridge.call('bootstrap')['data']
+            assert before_recitation['stats']==after_recitation['stats'] and before_recitation['questions']==after_recitation['questions']
+            report['recitation_without_review_changes']=True
+            window.evaluate_js("document.querySelector('[data-nav=lookup]').click();document.getElementById('query').value='  in   terms of  ';document.getElementById('lookup-button').click()")
+            wait_js("document.getElementById('edit-word').value==='in terms of'",15)
+            assert '而言' in window.evaluate_js("document.getElementById('edit-meaning').value")
+            window.evaluate_js("document.getElementById('save-button').click()")
+            wait_js("document.getElementById('lookup-feedback').textContent.includes('已保存 in terms of')")
+            assert len(Bridge(test_home).call('words',{'search':'IN   TERMS OF'})['data'])==1
+            report['live_phrase_lookup_save_search']=True
             report['settings_persisted']=bridge.call('bootstrap')['data']['preferences']
             report['ok']=True
         except Exception:

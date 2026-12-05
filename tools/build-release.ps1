@@ -42,15 +42,15 @@ if (-not $IsccPath) {
 & $IsccPath "/DSourceExe=$ProgramPath" "/DReleaseDir=$OutputDir" "/DDependencyDir=$DependencyDir" (Join-Path $repoRoot 'installer\vocabulary.iss')
 if ($LASTEXITCODE -ne 0) { throw '安装包构建失败。' }
 
-$portableDir = Join-Path $OutputDir 'EnglishVocabular-2.1.0-Portable-x64'
+$portableDir = Join-Path $OutputDir 'EnglishVocabular-2.2.0-Portable-x64'
 New-Item -ItemType Directory -Path $portableDir -Force | Out-Null
 Copy-Item -LiteralPath $ProgramPath -Destination (Join-Path $portableDir 'EnglishVocabular.exe')
 Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\installation.txt') -Destination (Join-Path $portableDir '使用说明.txt')
 Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\learning-guide.md') -Destination (Join-Path $portableDir '进阶版使用说明.md')
-$zipPath = Join-Path $OutputDir 'EnglishVocabular-2.1.0-Portable-x64.zip'
+$zipPath = Join-Path $OutputDir 'EnglishVocabular-2.2.0-Portable-x64.zip'
 Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $zipPath -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\installation.txt') -Destination (Join-Path $OutputDir 'README.txt')
-$hashLines = @('EnglishVocabular-2.1.0-Setup-x64.exe','EnglishVocabular-2.1.0-Portable-x64.zip','README.txt') | ForEach-Object {
+$hashLines = @('EnglishVocabular-2.2.0-Setup-x64.exe','EnglishVocabular-2.2.0-Portable-x64.zip','README.txt') | ForEach-Object {
     $itemHash = Get-FileHash -LiteralPath (Join-Path $OutputDir $_) -Algorithm SHA256
     $itemHash.Hash.ToLower() + '  ' + $_
 }
