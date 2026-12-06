@@ -5,7 +5,7 @@
     boot:null,words:[],draft:null,draftVersion:0,lookupToken:0,listToken:0,detailId:null,
     preview:null,quizId:null,quizAnswer:'',revealed:false,answering:false,ready:false,context:'daily',practice:null,
     reciting:false,flipped:new Set()};
-  let extras;
+  let extras,zones;
   let toastTimer,searchTimer,confirmResolve;
   function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
   function toast(text,error=false){$('toast').textContent=text;$('toast').classList.toggle('error',error);$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,error?6500:4000);}
@@ -65,7 +65,7 @@
   $('recite-reset').addEventListener('click',()=>{state.flipped.clear();renderLibrary();});
   document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',safe(async()=>{await savePreferences({filter:b.dataset.filter});await refreshLibrary();})));
   $('library-search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>refreshLibrary().catch(e=>toast(e.message,true)),140);});
-  $('reset-library').addEventListener('click',safe(async()=>{$('library-search').value='';await savePreferences({filter:'all'});await refreshLibrary();}));
+  $('reset-library').addEventListener('click',safe(async()=>{$('library-search').value='';await savePreferences({filter:'all',section:'all',kind:'all'});await refreshLibrary();}));
   document.querySelectorAll('[data-sort]').forEach(b=>b.addEventListener('click',safe(async()=>{
     const reverse={az:'za',added_desc:'added_asc',mastery_asc:'mastery_desc'};
     const key=b.dataset.sort;await savePreferences({sort:state.prefs.sort===key?(reverse[key]||key):key});await refreshLibrary();
@@ -95,7 +95,7 @@
     if(!state.ready)return;
     state.flipped.clear();if(state.reciting)renderLibrary();
     const token=++state.listToken;
-    const rows=await rpc('words',{search:$('library-search').value,filter:state.prefs.filter,sort:state.prefs.sort});
+    const rows=await rpc('words',{search:$('library-search').value,filter:state.prefs.filter,sort:state.prefs.sort,section:state.prefs.section,kind:state.prefs.kind});
     if(token!==state.listToken)return;state.flipped.clear();state.words=rows;renderLibrary();
   }
   function rate(w){return w.attempts?Math.round(w.correct/w.attempts*100)+'%':'未测试';}
@@ -125,6 +125,7 @@
     return card;
   }
   function renderLibrary(){
+    zones?.render();
     const rows=state.words,cards=$('word-cards'),tbody=$('word-table').querySelector('tbody');cards.replaceChildren();tbody.replaceChildren();
     $('word-cards').hidden=state.prefs.view!=='cards'||!rows.length;
     $('word-table-wrap').hidden=state.prefs.view!=='table'||!rows.length;
@@ -135,15 +136,15 @@
     $('sort-hint').textContent=state.prefs.sort==='accuracy'?'未测试词条排在末尾；薄弱词指已测且掌握度 ≤ 1。':'';
     for(const w of rows){
       if(state.prefs.view==='cards'){
-        if(state.reciting){cards.append(recitationCard(w));continue;}
+        if(state.reciting){const card=recitationCard(w);zones.decorate(card,w);cards.append(card);continue;}
         const card=node('button','word-card');card.setAttribute('aria-label','查看 '+w.word+' 的详情');
         const header=node('span','word-card-header');header.append(node('span','word-card-title',w.word),node('span','word-card-pos',w.pos));
         const footer=node('span','word-card-footer'),m=node('span','mastery-row');m.append(node('span','',w.is_new?'未测新词':'掌握度 '+w.mastery+' / 5'),mastery(w));
         const meta=node('span','card-meta');meta.append(node('span','',w.attempts?'正确率 '+rate(w)+' · '+w.attempts+' 次':'等待第一次抽测'),node('span','',(w.is_due?'已到期 · ':'复习 ')+w.due));
         footer.append(m,meta);card.append(header,node('span','word-card-meaning',w.study_meaning?'抽测：'+w.study_meaning:w.meaning),footer);
-        card.addEventListener('click',safe(()=>showDetail(w.id)));cards.append(card);
+        zones.decorate(card,w);card.addEventListener('click',safe(()=>showDetail(w.id)));cards.append(card);
       }else{
-        const tr=node('tr'),wordCell=node('td'),button=node('button','',w.word);button.addEventListener('click',safe(()=>showDetail(w.id)));wordCell.append(button,node('div','muted small',w.pos));
+        const tr=node('tr'),wordCell=node('td'),button=node('button','',w.word);button.addEventListener('click',safe(()=>showDetail(w.id)));wordCell.append(button,node('div','muted small',w.pos),node('div','table-section',zones.caption(w))); 
         const meaning=node('td');meaning.append(node('span','table-meaning',w.meaning));
         tr.append(wordCell,meaning,node('td','',w.mastery+' / 5'),node('td','',rate(w)),node('td','',w.attempts),node('td','',w.due),node('td','',w.added));tbody.append(tr);
       }
@@ -152,14 +153,14 @@
   function invalidateLookup(){state.lookupToken++;$('lookup-button').disabled=false;$('lookup-button').textContent='有道查词';$('requery-button').disabled=false;state.preview=null;if($('preview-dialog').open)$('preview-dialog').close();}
   $('query').addEventListener('input',invalidateLookup);
   for(const id of ['edit-word','edit-pos','edit-meaning','edit-source','edit-notes'])$(id).addEventListener('input',()=>state.draftVersion++);
-  function draftFromForm(){return {id:state.draft?.id,word:$('edit-word').value,pos:$('edit-pos').value,meaning:$('edit-meaning').value,source:$('edit-source').value,notes:$('edit-notes').value,study_meaning:$('edit-study-meaning').value,senses:$('edit-meaning').value===state.draft?.meaning?state.draft?.senses:[],uk_phonetic:state.draft?.uk_phonetic||'',us_phonetic:state.draft?.us_phonetic||''};}
+  function draftFromForm(){return {id:state.draft?.id,word:$('edit-word').value,pos:$('edit-pos').value,meaning:$('edit-meaning').value,source:$('edit-source').value,notes:$('edit-notes').value,sections:zones.read(),study_meaning:$('edit-study-meaning').value,senses:$('edit-meaning').value===state.draft?.meaning?state.draft?.senses:[],uk_phonetic:state.draft?.uk_phonetic||'',us_phonetic:state.draft?.us_phonetic||''};}
   function renderDraft(word){
     state.draft={...word};state.draftVersion++;
     $('query').value=word.word;
     for(const [key,id] of [['word','edit-word'],['pos','edit-pos'],['meaning','edit-meaning'],['source','edit-source'],['notes','edit-notes']])$(id).value=word[key]||'';
     $('editor-title').textContent=word.word;$('editor-caption').textContent=word.id?(word.deleted?'已删除词条 · 保存后恢复':'编辑已有词条'):'准备收录';
     $('save-button').textContent=word.id?'保存修改':'收入单词手册';$('editor').hidden=false;$('lookup-empty').hidden=true;
-    extras.renderSenses(word);
+    extras.renderSenses(word);zones.draft(word);
   }
   function clearEditor(){invalidateLookup();state.draft=null;state.draftVersion++;$('query').value='';$('editor').hidden=true;$('lookup-empty').hidden=false;$('lookup-feedback').textContent='';$('query').focus();}
   $('clear-editor-button').addEventListener('click',clearEditor);
@@ -199,7 +200,7 @@
     const data=await rpc('history',{id});state.detailId=id;const w=data.word,container=$('detail-body');container.replaceChildren();
     const correct=data.reviews.filter(r=>r.result==='认识').length;
     container.append(node('div','detail-word',w.word),node('span','badge',w.pos||'词条'),node('div','detail-meaning',w.meaning));
-    extras.addAudio(container,w.word,w);
+    container.append(node('p','section-mark',zones.caption(w)));extras.addAudio(container,w.word,w);
     if(w.study_meaning)container.append(node('h3','history-title','抽测使用的义项'),node('p','detail-meaning',w.study_meaning));
     const fields=node('div','detail-fields');
     for(const line of ['来源：'+(w.source||'—'),'备注：'+(w.notes||'—'),'掌握度：'+w.mastery+' / 5　·　抽测 '+data.reviews.length+' 次　·　正确率 '+(data.reviews.length?Math.round(correct/data.reviews.length*100)+'%':'未测试'),'加入日期：'+w.added+'　·　下次复习：'+w.due])fields.append(node('p','',line));
@@ -282,6 +283,7 @@
     });
   })));
   extras=window.createVocabExtras({$,state,node,rpc,safe,toast,busy,bootstrap,renderStudy,navigate,showDetail});
+  zones=window.createSectionExtras({$,state,node,rpc,safe,confirmAction,refreshLibrary,savePreferences});
   let initStarted=false;
   async function initialize(){if(initStarted)return;initStarted=true;try{state.ready=true;await bootstrap(true);await refreshLibrary();document.documentElement.dataset.appReady='true';}catch(e){state.ready=false;initStarted=false;$('connection-status').textContent=e.message;toast(e.message,true);}}
   window.addEventListener('pywebviewready',initialize);

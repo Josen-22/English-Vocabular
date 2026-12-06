@@ -1,17 +1,25 @@
 """Predictable library filtering and ordering, shared by desktop and tests."""
 from store import word_key
+from sections import entry_kind
 
 SORTS = {'added_desc','added_asc','az','za','mastery_asc','mastery_desc','due','accuracy','reviewed_oldest'}
 FILTERS = {'all','new','due','weak','learning','mastered'}
 
 
-def select_words(rows, today, search='', category='all', sort='added_desc'):
+def select_words(rows, today, search='', category='all', sort='added_desc',section='all',kind='all'):
     if category not in FILTERS or sort not in SORTS:
         raise ValueError('不支持的筛选或排序方式。')
     needle=word_key(search)
+    if section not in ('all','unassigned','reading','writing','both') or kind not in ('all','word','phrase'):
+        raise ValueError('不支持的分区或词条类型。')
     selected=[]
     for row in rows:
         w=dict(row)
+        labels=w.get('sections',[])
+        if section=='unassigned' and labels:continue
+        if section in ('reading','writing') and section not in labels:continue
+        if section=='both' and set(labels)!={'reading','writing'}:continue
+        if kind!='all' and entry_kind(w['word'])!=kind:continue
         attempts=w['attempts']
         w['accuracy']=w['correct']/attempts if attempts else None
         w['is_new']=not attempts

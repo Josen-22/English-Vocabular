@@ -1,15 +1,15 @@
-本地单词本 2.2.0 · 安装与使用
+本地单词本 2.3.0 · 安装与使用
 
 适用系统：64 位 Windows 10（1809 或更新版本）及 Windows 11。
 无需安装 Python、注册账号或配置 AI/API 密钥。
 
 安装版
-双击 EnglishVocabular-2.2.0-Setup-x64.exe，按提示安装。
+双击 EnglishVocabular-2.3.0-Setup-x64.exe，按提示安装。
 默认仅为当前用户安装，无需管理员权限；可勾选桌面快捷方式。
 已有 Microsoft Edge WebView2 Runtime 时可离线安装；没有时安装器会调用随包附带的微软引导程序，需要联网。
 
 便携版
-解压 EnglishVocabular-2.2.0-Portable-x64.zip 后双击 EnglishVocabular.exe。
+解压 EnglishVocabular-2.3.0-Portable-x64.zip 后双击 EnglishVocabular.exe。
 便携指程序无需安装；学习数据仍保存到下面的固定目录，不会随 ZIP 搬迁。
 本机需要 Microsoft Edge WebView2 Runtime；缺少时请运行安装版或从微软官网下载：
 https://developer.microsoft.com/microsoft-edge/webview2/

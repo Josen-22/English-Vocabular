@@ -130,6 +130,12 @@ def run(home):
             wait_js("document.getElementById('lookup-feedback').textContent.includes('已保存 in terms of')")
             assert len(Bridge(test_home).call('words',{'search':'IN   TERMS OF'})['data'])==1
             report['live_phrase_lookup_save_search']=True
+            phrase=Bridge(test_home).call('words',{'search':'in terms of'})['data'][0]
+            assert bridge.call('set_sections',{'ids':[phrase['id']],'sections':['reading','writing']})['ok']
+            window.evaluate_js("document.querySelector('[data-nav=library]').click();document.getElementById('section-filter').value='reading';document.getElementById('section-filter').dispatchEvent(new Event('change'));document.getElementById('kind-filter').value='phrase';document.getElementById('kind-filter').dispatchEvent(new Event('change'))")
+            wait_js("document.querySelectorAll('.word-card').length===1 && document.querySelector('.word-card-title').textContent==='in terms of'")
+            assert len(Bridge(test_home).call('words',{'section':'writing','kind':'phrase'})['data'])==1
+            report['sections_and_phrase_filter']=True
             report['settings_persisted']=bridge.call('bootstrap')['data']['preferences']
             report['ok']=True
         except Exception:

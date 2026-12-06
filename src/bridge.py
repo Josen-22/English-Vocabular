@@ -35,7 +35,7 @@ class Bridge:
             'export':self._export,'open_dictionary':self._open_dictionary,
             'practice_start':self._practice_start,'practice_answer':self._practice_answer,
             'practice_get':self._practice_get,'weekly':self._weekly,'pronounce':self._pronounce,
-            'senses':self._senses,
+            'senses':self._senses,'set_sections':self._set_sections,
         }
         try:
             if action not in handlers or (payload is not None and not isinstance(payload,dict)):
@@ -71,7 +71,10 @@ class Bridge:
 
     def _words(self,p):
         with self._store() as s:
-            return select_words(s.words(),s.today().isoformat(),p.get('search',''),p.get('filter','all'),p.get('sort','added_desc'))
+            return select_words(s.words(),s.today().isoformat(),p.get('search',''),p.get('filter','all'),p.get('sort','added_desc'),p.get('section','all'),p.get('kind','all'))
+
+    def _set_sections(self,p):
+        with self._store() as s:return s.set_sections(p.get('ids'),p.get('sections'))
 
     def _lookup(self,p):
         word=normalize_query(str(p.get('word','')))
@@ -94,7 +97,7 @@ class Bridge:
             ident=s.save_word(str(p.get('word','')),str(p.get('meaning','')),str(p.get('pos','')),
                               str(p.get('source','')),str(p.get('notes','')),ident,
                               study_meaning=p.get('study_meaning'),senses=p.get('senses'),
-                              uk_phonetic=p.get('uk_phonetic'),us_phonetic=p.get('us_phonetic'))
+                              uk_phonetic=p.get('uk_phonetic'),us_phonetic=p.get('us_phonetic'),sections=p.get('sections'))
             return dict(s.get_word(ident))
 
     def _delete(self,p):

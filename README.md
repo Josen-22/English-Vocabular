@@ -1,3 +1,5 @@
+2.3 版新增阅读／写作分区、批量分区和单词／词组筛选。首次从旧版升级时，已有词条默认为未分区；已有分区设置保留。
+
 # English Vocabulary · 本地单词本
 
 适合个人使用的 Windows 单词本：有道联网查词、自动填入释义与词性、保存词条、每天抽测十词。学习数据保存在本机，不需要 AI 或付费 API 密钥。
@@ -25,7 +27,7 @@
 
 ### 下载 Windows 安装包
 
-在 [GitHub Releases](https://github.com/Josen-22/English-Vocabular/releases) 下载 `EnglishVocabular-2.1.0-Setup-x64.exe`，双击安装。也可使用便携 ZIP。支持 64 位 Windows 10（1809+）与 Windows 11，无需安装 Python。C 款「每日词卡」图标统一用于程序、窗口、快捷方式和界面。
+在 [GitHub Releases](https://github.com/Josen-22/English-Vocabular/releases) 下载 `EnglishVocabular-2.3.0-Setup-x64.exe`，双击安装。也可使用便携 ZIP。支持 64 位 Windows 10（1809+）与 Windows 11，无需安装 Python。C 款「每日词卡」图标统一用于程序、窗口、快捷方式和界面。
 
 安装器只安装当前用户的程序，卸载保留学习数据与备份。没有 WebView2 Runtime 时会调用微软引导器安装，需要联网。详情见 [安装说明](docs/installation.txt)。
 
@@ -71,7 +73,7 @@ cd src
 python -m unittest discover -s tests -v
 ```
 
-63 项测试覆盖查询解析、后台状态、词条管理、每日选词、义项快照、专项复测、设置边界、音频缓存、七天统计、Excel 交换与备份恢复，以及词库筛选排序、主题设置、桌面调用线程安全、数据目录选择和多尺寸图标。实际 WebView2 联网验收使用隔离数据：
+67 项测试覆盖查询解析、后台状态、词条管理、每日选词、义项快照、专项复测、设置边界、音频缓存、七天统计、Excel 交换与备份恢复，以及词库筛选排序、主题设置、桌面调用线程安全、数据目录选择和多尺寸图标。实际 WebView2 联网验收使用隔离数据：
 
 ```powershell
 python src/desktop.py --check-installation --home 'D:\Vocabulary-Check'

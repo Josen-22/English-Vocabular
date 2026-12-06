@@ -6,6 +6,7 @@ import re
 
 from lookup import POS_PREFIX
 from store import Store,RESULTS,INTERVALS,word_key
+from sections import validate_sections,entry_kind
 
 
 def sense_options(meaning,pos=''):
@@ -58,6 +59,8 @@ class LearningStore(Store):
             );
             CREATE INDEX IF NOT EXISTS practice_sessions_completed ON practice_sessions(completed,id);
         ''')
+        if 'sections_json' not in {r['name'] for r in self.conn.execute('PRAGMA table_info(word_learning)')}:
+            self.conn.execute("ALTER TABLE word_learning ADD COLUMN sections_json TEXT NOT NULL DEFAULT '[]'")
         self.conn.commit()
 
     def _enrich(self,row,metadata=None):
@@ -67,6 +70,9 @@ class LearningStore(Store):
         result.update({'study_meaning':extra['study_meaning'] if extra else '',
                        'uk_phonetic':extra['uk_phonetic'] if extra else '',
                        'us_phonetic':extra['us_phonetic'] if extra else ''})
+        try:result['sections']=validate_sections(json.loads(extra['sections_json'])) if extra else []
+        except (ValueError,TypeError):result['sections']=[]
+        result['entry_kind']=entry_kind(result['word'])
         try:result['senses']=json.loads(extra['senses_json']) if extra else []
         except (ValueError,TypeError):result['senses']=[]
         if not isinstance(result['senses'],list) or not result['senses']:
@@ -84,14 +90,15 @@ class LearningStore(Store):
         metadata={r['word_id']:r for r in self.conn.execute('SELECT * FROM word_learning')}
         return [self._enrich(r,metadata.get(r['id'],{})) for r in rows]
 
-    def import_metadata(self,ident,study_meaning,uk_phonetic,us_phonetic):
+    def import_metadata(self,ident,study_meaning,uk_phonetic,us_phonetic,sections=None):
         # Caller owns the workbook transaction. Existing metadata is never replaced.
         self.conn.execute('''INSERT OR IGNORE INTO word_learning
-            (word_id,study_meaning,uk_phonetic,us_phonetic) VALUES(?,?,?,?)''',
-            (ident,study_meaning,uk_phonetic,us_phonetic))
+            (word_id,study_meaning,uk_phonetic,us_phonetic,sections_json) VALUES(?,?,?,?,?)''',
+            (ident,study_meaning,uk_phonetic,us_phonetic,json.dumps(validate_sections(sections or []))))
 
     def save_word(self,word,meaning,pos='',source='',notes='',ident=None,*,study_meaning=None,
-                  senses=None,uk_phonetic=None,us_phonetic=None):
+                  senses=None,uk_phonetic=None,us_phonetic=None,sections=None):
+        if sections is not None:sections=validate_sections(sections)
         old=self.get_word(ident) if ident is not None else None
         if old and old['key']!=word_key(word):
             uk_phonetic=us_phonetic=''  # A renamed word must not inherit another word's phonetics.
@@ -106,9 +113,29 @@ class LearningStore(Store):
             ident=self._save_word(word,meaning,pos,source,notes,ident)
             self.conn.execute('INSERT OR IGNORE INTO word_learning(word_id) VALUES(?)',(ident,))
             for key,value in [('study_meaning',study_meaning.strip() if study_meaning is not None else None),
-                              ('senses_json',senses_json),('uk_phonetic',uk_phonetic),('us_phonetic',us_phonetic)]:
+                              ('senses_json',senses_json),('uk_phonetic',uk_phonetic),('us_phonetic',us_phonetic),
+                              ('sections_json',json.dumps(sections) if sections is not None else None)]:
                 if value is not None:self.conn.execute(f'UPDATE word_learning SET {key}=? WHERE word_id=?',(value,ident))
         return ident
+
+    def set_sections(self,ids,sections):
+        sections=validate_sections(sections)
+        if not isinstance(ids,list) or not ids or any(type(i) is not int for i in ids):
+            raise ValueError('请先选择需要设置分区的词条。')
+        ids=list(dict.fromkeys(ids))
+        with self.conn:
+            for ident in ids:
+                row=self.conn.execute('SELECT deleted FROM words WHERE id=?',(ident,)).fetchone()
+                if row is None or row['deleted']:raise ValueError('部分词条已不存在，请刷新后重试。')
+                self.conn.execute('INSERT OR IGNORE INTO word_learning(word_id) VALUES(?)',(ident,))
+                self.conn.execute('UPDATE word_learning SET sections_json=? WHERE word_id=?',(json.dumps(sections),ident))
+        return len(ids)
+
+    def restore(self,source_path,backup_dir):
+        safety=super().restore(source_path,backup_dir)
+        path,today=self.path,self.today
+        self.close();self.__init__(path,today)
+        return safety
 
     def start_day(self,count=10,new_percent=50,meaning_percent=50):
         existed=self.conn.execute('SELECT 1 FROM sessions WHERE day=?',(self.today().isoformat(),)).fetchone()

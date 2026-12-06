@@ -5,8 +5,9 @@ import os
 from library import SORTS,FILTERS
 
 DEFAULTS={'theme':'clean','view':'cards','sort':'added_desc','filter':'all',
-          'daily_count':10,'new_percent':50,'meaning_percent':50,'audio_cache':False}
+          'daily_count':10,'new_percent':50,'meaning_percent':50,'audio_cache':False,'section':'all','kind':'all'}
 ALLOWED={'theme':{'clean','paper','focus'},'view':{'cards','table'},'sort':SORTS,'filter':FILTERS}
+ALLOWED.update({'section':{'all','unassigned','reading','writing','both'},'kind':{'all','word','phrase'}})
 
 
 def valid_setting(key,value):
